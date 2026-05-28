@@ -1,82 +1,95 @@
-const form = document.querySelector('form');
-const messages = document.querySelector('.messages');
-form.noValidate = true;
+document.addEventListener('DOMContentLoaded', init);
 
-const validateData = e => {
+function init() {
+	const form = document.querySelector('form');
+	const messages = document.querySelector('.messages');
+
+	if (!form || !messages) {
+		console.warn('Required DOM elements not found');
+		return;
+	}
+
+	form.noValidate = true;
+	form.addEventListener('submit', e => handleSubmit(e, form, messages));
+}
+
+function validateForm(field, value) {
+	const { label, required, type, pattern } = field;
+
+	if (required && !value) {
+		return `Dane w polu ${label} są wymagane.`;
+	}
+
+	if (type === 'number' && value && Number.isNaN(Number(value))) {
+		return `Dane w polu ${label} muszą być liczbą.`;
+	}
+
+	if (pattern && value) {
+		const reg = new RegExp(pattern);
+		if (!reg.test(value)) {
+			return `Dane w polu ${label} zawierają niedozwolone znaki lub nie są zgodne z przyjętym w Polsce wzorcem.`;
+		}
+	}
+
+	return null;
+}
+
+function resetFieldBorder(input) {
+	input.style.border = '';
+}
+
+function markFieldInvalid(input) {
+	input.style.border = '2px solid red';
+}
+
+function createMessage(message, messages) {
+	const li = document.createElement('li');
+	li.classList.add('error');
+	li.textContent = message;
+	messages.appendChild(li);
+}
+
+function handleSubmit(e, form, messages) {
 	e.preventDefault();
-
-	const firstName = form.elements.firstName;
-	const lastName = form.elements.lastName;
-	const street = form.elements.street;
-	const houseNumber = form.elements.houseNumber;
-	const flatNumber = form.elements.flatNumber;
-	const zip = form.elements.zip;
-	const city = form.elements.city;
-	const voivodeship = form.elements.voivodeship;
-
-	const textRegex = /^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+(?:[-\s][A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+)*$/;
-
 	messages.innerHTML = '';
 
-	[firstName, lastName, street, houseNumber, flatNumber, zip, city, voivodeship].forEach(input => {
-		input.style.border = '';
+	const fields = [
+		{ name: 'firstName', label: 'Imię', pattern: '^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż -]+$', required: true },
+		{ name: 'lastName', label: 'Nazwisko', pattern: '^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż -]+$', required: true },
+		{ name: 'street', label: 'Ulica', required: true },
+		{ name: 'houseNumber', label: 'Numer budynku', type: 'number', required: true },
+		{ name: 'flatNumber', label: 'Numer mieszkania', type: 'number', required: false },
+		{ name: 'zip', label: 'Kod pocztowy', pattern: '[0-9]{2}-[0-9]{3}', required: true },
+		{ name: 'city', label: 'Miejscowość', pattern: '^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż -]+$', required: true },
+		{ name: 'voivodeship', label: 'Województwo', required: true },
+	];
+
+	const errors = [];
+
+	fields.forEach(field => {
+		const input = form.elements[field.name];
+		const value = input.value.trim();
+
+		resetFieldBorder(input);
+
+		const error = validateForm(field, value);
+
+		if (error) {
+			errors.push(error);
+			markFieldInvalid(input);
+		}
 	});
 
-	const createMessage = textInfo => {
-		const li = document.createElement('li');
-		li.classList.add('error');
-		li.textContent = textInfo;
-		messages.appendChild(li);
-	};
-
-	const addBorder = input => {
-		input.style.border = '2px solid red';
-	};
-
-	if (!textRegex.test(firstName.value.trim())) {
-		addBorder(firstName);
-		createMessage('Wpisz imię.');
-	}
-
-	if (!textRegex.test(lastName.value.trim())) {
-		addBorder(lastName);
-		createMessage('Wpisz nazwisko.');
-	}
-
-	if (street.value.trim().length < 3) {
-		addBorder(street);
-		createMessage(`Wpisz nazwę ulicy.`);
-	}
-
-	if (!houseNumber.value) {
-		addBorder(houseNumber);
-		createMessage(`Wpisz numer budynku.`);
-	}
-
-	if (flatNumber.value && isNaN(flatNumber.value)) {
-		addBorder(flatNumber);
-		createMessage('Numer mieszkania musi być liczbą.');
-	}
-
-	if (!zip.checkValidity()) {
-		addBorder(zip);
-		createMessage(`Wpisz kod pocztowy w formacie 12-345.`);
-	}
-
-	if (city.value.trim().length < 3) {
-		addBorder(city);
-		createMessage(`Wpisz nazwę miejscowości.`);
-	}
-
-	if (!voivodeship.value) {
-		addBorder(voivodeship);
-		createMessage(`Wybierz województwo.`);
-	}
-
-	if (!messages.children.length) {
+	if (errors.length === 0) {
 		alert('Dane zostały wysłane prawidłowo.');
-		form.reset();
-	}
-};
 
-form.addEventListener('submit', validateData);
+		fields.forEach(field => {
+			form[field.name].value = '';
+			resetFieldBorder(form[field.name]);
+		});
+	} else {
+		errors.forEach(error => {
+			createMessage(error, messages);
+		});
+	}
+}
