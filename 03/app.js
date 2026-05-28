@@ -1,32 +1,62 @@
 const fileEl = document.querySelector("[type='file']");
 const imgList = document.querySelector('.images-list');
-const prototype = imgList.querySelector('.images-list__item--prototype');
+const prototype = imgList?.querySelector('.images-list__item--prototype');
 imgList.innerHTML = '';
 
+const isValidateFile = file => {
+	if (!file) return false;
+
+	if (!file.type.startsWith('image/')) {
+		alert('File must be an image');
+		return false;
+	}
+
+	return true;
+};
+
+const clonePrototype = prototype => {
+	if (!prototype) return null;
+
+	const clone = prototype.cloneNode(true);
+	clone.classList.remove('images-list__item--prototype');
+
+	return {
+		clone,
+		nameImg: clone.querySelector('.images-list__item-name'),
+		sizeImg: clone.querySelector('.images-list__item-size'),
+		newImg: clone.querySelector('img'),
+	};
+};
+
+const formatSize = size => (size / (1024 * 1024)).toFixed(2) + ' MB';
+
+const createImgItem = (file, src, prototype) => {
+	const item = clonePrototype(prototype);
+	if (!item) return null;
+
+	const { clone, nameImg, sizeImg, newImg } = item;
+
+	nameImg.textContent = file.name;
+	sizeImg.textContent = formatSize(file.size);
+	newImg.src = src;
+
+	return clone;
+};
+
 const showImageFile = e => {
-	const files = e.target.files;
+	const files = [...e.target.files];
 
-	[...files].forEach(file => {
-		if (file && file.type.includes('image')) {
-			const reader = new FileReader();
+	files.forEach(file => {
+		if (!isValidateFile(file)) return;
 
-			reader.onload = readerEvent => {
-				const clone = prototype.cloneNode(true);
-				clone.classList.remove('images-list__item--prototype');
+		const reader = new FileReader();
 
-				const nameImg = clone.querySelector('.images-list__item-name');
-				const sizeImg = clone.querySelector('.images-list__item-size');
-				const newImg = clone.querySelector('img');
+		reader.onload = readerEvent => {
+			const item = createImgItem(file, readerEvent.target.result, prototype);
+			if (item) imgList.appendChild(item);
+		};
 
-				nameImg.textContent = file.name;
-				sizeImg.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
-				newImg.src = readerEvent.target.result;
-
-				clone.insertBefore(newImg, clone.lastElementChild);
-				imgList.appendChild(clone);
-			};
-			reader.readAsDataURL(file);
-		}
+		reader.readAsDataURL(file);
 	});
 };
 
